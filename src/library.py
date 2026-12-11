@@ -7,11 +7,100 @@ modified files are scanned and the library is updated accordingly.
 
 # External Imports
 import json
+import shutil
+import subprocess
+import imageio_ffmpeg
 from pathlib import Path
 from mutagen import File as MutagenFile
 
 # Define Supported Audio Formats
-EXTENSIONS = {".mp3", ".flac", ".m4a", ".ogg", ".wav", ".opus"}
+EXTENSIONS = {".mp3", ".flac", ".ogg", ".wav", ".opus"}
+
+# Define Audio Formats pygame Cannot Play -> Convert To mp3 First
+CONVERT_EXTENSIONS = {".m4a"}
+
+# Delete the original file after a successful conversion?
+DELETE_ORIGINAL = True
+
+
+# ---------------------------------------------------------------------------
+# Define Music Conversion Functions
+# ---------------------------------------------------------------------------
+
+def find_ffmpeg() -> str | None:
+    """Return the path to an ffmpeg executable, or None if unavailable."""
+
+    # Prefer A System-Wide ffmpeg
+    system = shutil.which("ffmpeg")
+    if system:
+        return system
+
+    # Fall Back To The Binary Bundled With imageio-ffmpeg
+    try:
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+def convert_to_mp3(FOLDER: Path) -> None:
+    """Convert files pygame cannot play (m4a) into mp3 files.
+
+    Each converted file is saved next to the original with the same name and
+    an .mp3 extension. Files that already have an mp3 counterpart are skipped,
+    so this is safe to run on every scan.
+
+    Args:
+        FOLDER (Path): Root directory of the music collection.
+
+    Returns:
+        None
+    """
+
+    # ffmpeg Is Required For Conversion
+    ffmpeg = find_ffmpeg()
+    if ffmpeg is None:
+        print(f"[warn] ffmpeg not found, cannot convert {len(todo)} file(s)")
+        return
+    
+    # Collect Files That Still Need Converting
+    todo = [
+        path for path in sorted(FOLDER.rglob("*"))
+        if path.suffix.lower() in CONVERT_EXTENSIONS
+        and not path.with_suffix(".mp3").exists()
+    ]
+
+    if not todo:
+        return
+
+    # ffmpeg Is Required For Conversion
+    if shutil.which("ffmpeg") is None:
+        print(f"[warn] ffmpeg not found, cannot convert {len(todo)} file(s)")
+        return
+
+    for path in todo:
+        target = path.with_suffix(".mp3")
+        temp = path.with_name(path.stem + ".part")   # Avoid leaving half-written mp3s
+
+        result = subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-i", str(path),
+                "-vn",                          # Drop embedded cover art stream
+                "-map_metadata", "0",           # Keep title, artist, etc.
+                "-codec:a", "libmp3lame", "-q:a", "2",
+                "-f", "mp3", str(temp),
+            ],
+            capture_output=True, text=True,
+        )
+
+        if result.returncode == 0:
+            temp.replace(target)
+            print(f"Converted: {path.name}")
+
+            if DELETE_ORIGINAL:
+                path.unlink()
+        else:
+            temp.unlink(missing_ok=True)
+            print(f"Conversion failed for {path.name}: {result.stderr.strip()}")
 
 
 # ---------------------------------------------------------------------------
@@ -77,6 +166,9 @@ def update_library(FOLDER):
             specified folder.
     """
 
+    # Convert Unsupported Formats To mp3 Before Scanning
+    convert_to_mp3(FOLDER)
+    
     # Define File Path From Folder Name
     LIBRARY_FILE = FOLDER / "library.json"
 

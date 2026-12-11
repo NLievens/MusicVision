@@ -116,6 +116,17 @@ if __name__ == "__main__":
     if args.update:
         update_library(LIBRARY_FOLDER)
 
+        import pygame
+        from pathlib import Path
+        from player import load_library
+
+        pygame.mixer.init()
+        for t in load_library(LIBRARY_JSON):
+            try:
+                pygame.mixer.music.load(str(t.path))
+            except pygame.error as e:
+                print(f"FAIL {t.path.suffix:5} {t.path.name}: {e}")
+
 
     # ---------------------------------------------------------------------------
     # Run Music Player
