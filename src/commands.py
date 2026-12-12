@@ -38,9 +38,14 @@ INDEX_MCP = 5                  # Index Finger Knuckle
 INDEX_TIP = 8
 MIDDLE_MCP = 9                 # Middle Finger Knuckle
 MIDDLE_TIP = 12
+RING_MCP = 13                  # Ring Finger Knuckle
+RING_TIP = 16
+PINKY_MCP = 17                 # Pinky Knuckle
+PINKY_TIP = 20
 
 # Fingertips In Index, Middle, Ring, Pinky Order
-FINGER_TIPS = [8, 12, 16, 20]   # index, middle, ring, pinky
+FINGER_TIPS = [INDEX_TIP, MIDDLE_TIP, RING_TIP, PINKY_TIP]
+FINGER_MCPS = [INDEX_MCP, MIDDLE_MCP, RING_MCP, PINKY_MCP]
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +152,26 @@ def v_angle(points):
     # Determine the direction from the knuckle midpoint to the fingertip midpoint.
     return math.degrees(math.atan2(-(tip_y - base_y), tip_x - base_x)) % 360
 
+def fingers_angle(points):
+    """
+    Calculate the direction of the four fingers together.
+
+    Uses the vector from the average of the four finger knuckles to the
+    average of the four fingertips. Uses the same angle convention as
+    pointing_angle(): 0° = right, 90° = up, 180° = left, 270° = down.
+    """
+
+    # Calculate The Average Knuckle Position
+    base_x = sum(points[i][0] for i in FINGER_MCPS) / len(FINGER_MCPS)
+    base_y = sum(points[i][1] for i in FINGER_MCPS) / len(FINGER_MCPS)
+
+    # Calculate The Average Fingertip Position
+    tip_x = sum(points[i][0] for i in FINGER_TIPS) / len(FINGER_TIPS)
+    tip_y = sum(points[i][1] for i in FINGER_TIPS) / len(FINGER_TIPS)
+
+    # Determine The Direction From The Knuckles To The Fingertips
+    return math.degrees(math.atan2(-(tip_y - base_y), tip_x - base_x)) % 360
+
 
 # Gesture Detection
 def is_pointing(points):
@@ -212,35 +237,39 @@ def gesture(name, command=None, hold=None, repeat=False):
 # Gesture Command Functions
 # ---------------------------------------------------------------------------
 
-# Pause Commands
+# Pause Command
 def cmd_ok(ctrl):
-    print("Play Music")
     ctrl.toggle_pause()
 
 
 # Volume Commands
 def cmd_up(ctrl):
-    print("Volume Up")
     ctrl.volume_up()
 
 def cmd_down(ctrl):
-    print("Volume Down")
     ctrl.volume_down()
 
 
 # Skip Commands
 def cmd_left(ctrl):
-    print("Previous")
     ctrl.prev()
 
 def cmd_right(ctrl):
-    print("Next")
     ctrl.next()
+
+
+# Playlist Selection Commands
+def cmd_select_playlist(ctrl):
+    ctrl.toggle_select_playlist()
+
+
+# Mode Change Commands
+def cmd_change_mode(ctrl):
+    ctrl.change_mode()
 
 
 # Quit Music Player Command
 def cmd_peace(ctrl):
-    print("Peace Out")
     ctrl.quit()
 
 
@@ -248,7 +277,7 @@ def cmd_peace(ctrl):
 # Hand Gesture Definitions
 # ---------------------------------------------------------------------------
 
-# Play/Pause Commands
+# Pause Command
 @gesture("OK", command=cmd_ok)
 def is_ok(points):
     curls, gap = hand_metrics(points)
@@ -263,7 +292,6 @@ def is_ok(points):
 @gesture("UP", command=cmd_up, repeat=True, hold=20)
 def is_forward(points):
     return points_toward(points, 90)
-
 
 @gesture("DOWN", command=cmd_down, repeat=True, hold=20)
 def is_backward(points):
@@ -280,6 +308,54 @@ def is_right(points):
     return points_toward(points, 0)
 
 
+# Playlist Selection Commands
+@gesture("LT SDW PEACE", command=cmd_select_playlist, hold=15)
+def is_peace(points):
+    curls, _ = hand_metrics(points)
+    hand_size = dist(points[WRIST], points[MIDDLE_MCP])
+    spread = dist(points[INDEX_TIP], points[MIDDLE_TIP]) / hand_size
+
+    return (
+        curls[0] > EXTENDED and curls[1] > EXTENDED                     # index + middle straight
+        and curls[2] < CURLED and curls[3] < CURLED                     # ring + pinky folded
+        and spread > PEACE_SPREAD_MIN                                   # fingers apart, a real V
+        and angle_diff(v_angle(points), 180) < DIRECTION_TOLERANCE      # pointing left
+    )
+
+@gesture("RT SDW PEACE", command=cmd_select_playlist, hold=15)
+def is_peace(points):
+    curls, _ = hand_metrics(points)
+    hand_size = dist(points[WRIST], points[MIDDLE_MCP])
+    spread = dist(points[INDEX_TIP], points[MIDDLE_TIP]) / hand_size
+
+    return (
+        curls[0] > EXTENDED and curls[1] > EXTENDED                     # index + middle straight
+        and curls[2] < CURLED and curls[3] < CURLED                     # ring + pinky folded
+        and spread > PEACE_SPREAD_MIN                                   # fingers apart, a real V
+        and angle_diff(v_angle(points), 0) < DIRECTION_TOLERANCE        # pointing right
+    )
+
+
+# Mode Change Commands
+@gesture("LT SDW FLAT", command=cmd_change_mode, hold=15)
+def is_flat_right(points):
+    curls, _ = hand_metrics(points)
+
+    return (
+        all(c > EXTENDED for c in curls)                                    # all four fingers straight
+        and angle_diff(fingers_angle(points), 180) < DIRECTION_TOLERANCE    # pointing left
+    )
+
+@gesture("RT SDW FLAT", command=cmd_change_mode, hold=15)
+def is_flat_right(points):
+    curls, _ = hand_metrics(points)
+
+    return (
+        all(c > EXTENDED for c in curls)                                # all four fingers straight
+        and angle_diff(fingers_angle(points), 0) < DIRECTION_TOLERANCE  # pointing right
+    )
+
+
 # Quit Music Player Command
 @gesture("PEACE", command=cmd_peace, hold=20)
 def is_peace(points):
@@ -293,6 +369,17 @@ def is_peace(points):
         and spread > PEACE_SPREAD_MIN                                   # fingers apart, a real V
         and angle_diff(v_angle(points), 90) < DIRECTION_TOLERANCE       # pointing up
     )
+
+
+
+
+
+
+
+
+
+
+
 
 
 # ---------------------------------------------------------------------------

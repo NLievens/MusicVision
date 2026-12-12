@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Internal Imports
 from library import update_library
-from player import load_library, PlayQueue, Player, VOLUME_STEP
+from player import load_library, PlayQueue, Player, VOLUME_STEP, PLAY_MODES
 from tracking import HandTracker
 from display import NowPlayingScreen
 
@@ -42,34 +42,25 @@ class Controller:
         self.play_queue = play_queue
         self.running = True
         self.notice = ("", 0.0)          # (text, time it was set)
-
-    def quit(self):
-        print("quitting...")                                                # TODO Remove When Finalised
-        self.notify("Quitting...")
-        self.running = False
-
-    def announce(self):                                                     # TODO Remove When Finalised
-        t = self.play_queue.current
-        print(f"[{self.play_queue.mode}] Now playing: {t.label} ({fmt(t.length)})")
+        self.selecting = False
 
     def notify(self, text):
         self.notice = (text, time.time())
 
-    def next(self):
-        self.player.play(self.play_queue.next())
-        self.announce()                                                     # TODO Remove When Finalised
-        self.notify("Next")
+    
+    def announce(self):                                                     # TODO Remove When Finalised
+        t = self.play_queue.current
+        print(f"[{self.play_queue.mode}] Now playing: {t.label} ({fmt(t.length)})")
 
-    def prev(self):
-        self.player.play(self.play_queue.prev())
-        self.announce()                                                     # TODO Remove When Finalised 
-        self.notify("Previous")
-
+    
+    # Pause Command
     def toggle_pause(self):
         self.player.toggle_pause()
-        self.notify("Paused" if self.player.paused else "Playing")
+        self.notify("Paused" if self.player.paused else "Resumed")
         print("paused" if self.player.paused else "resumed")                # TODO Remove When Finalised
 
+
+    # Volume Commands
     def volume_up(self):
         self.player.adjust_volume(VOLUME_STEP)
         self.notify(f"Volume {self.player.volume:.0%}")
@@ -79,6 +70,58 @@ class Controller:
         self.player.adjust_volume(-VOLUME_STEP)
         self.notify(f"Volume {self.player.volume:.0%}")
         print(f"Volume: {self.player.volume:.0%}")                          # TODO Remove When Finalised
+
+
+    # Skip Commands
+    def play_next(self):    # Advance To The Next Track (Even When In Selection Mode)
+        self.player.play(self.play_queue.next())
+        self.announce()                                                     # TODO Remove When Finalised
+    
+    def next(self):
+        if self.selecting:
+            print("Next Playlist")
+        else:
+            self.player.play(self.play_queue.next())
+            self.announce()                                                 # TODO Remove When Finalised
+            self.notify("Next")
+
+    def prev(self):
+        if self.selecting:
+            print("Previous Playlist")
+        else:
+            self.player.play(self.play_queue.prev())
+            self.announce()                                                 # TODO Remove When Finalised
+            self.notify("Previous")
+
+
+    # Playlist Selection Commands
+    def toggle_select_playlist(self):
+        self.selecting = not self.selecting
+
+        if not self.selecting:
+            self.notify("Exiting Selection Mode...")
+
+
+    # Mode Change Commands
+    def change_mode(self, step=1):
+        # Retrieve Modes
+        modes = list(PLAY_MODES)
+
+        # Define New Mode
+        index = modes.index(self.play_queue.mode)
+        new_mode = modes[(index + step) % len(modes)]
+
+        # Keep Current Track Playing But Update Mode
+        self.play_queue.set_mode(new_mode)
+        self.notify(f"Changed Mode To: {new_mode.replace('_', ' ').upper()}")
+
+    
+    # Quit Music Player Command
+    def quit(self):
+        print("quitting...")                                                # TODO Remove When Finalised
+        self.selecting = False
+        self.notify("Quitting...")
+        self.running = False
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +209,7 @@ if __name__ == "__main__":
             with HandTracker(MODEL_PATH_HAND, ctrl) as tracker:
                 while tracker.alive and ctrl.running:
                     if player.is_finished():
-                        ctrl.next()
+                        ctrl.play_next()
                     tracker.step()
                     screen.update(ctrl)
 

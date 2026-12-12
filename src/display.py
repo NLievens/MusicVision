@@ -36,6 +36,9 @@ DIM = (140, 140, 155)           # Secondary Text Color
 ACCENT = (80, 200, 140)         # Highlight Color (Progress & Notifications)
 BAR_BG = (50, 50, 60)           # Progress Bar Background Color
 
+# Selection Mode Message
+SELECT_NOTICE = "Selection Mode Active"
+
 
 # ---------------------------------------------------------------------------
 # Screen State
@@ -52,14 +55,16 @@ class ScreenState:
     the drawing methods needing to know how playback is managed.
     """
 
-    title: str              # Song Title
-    artist: str             # Artist Name
-    length: float           # Song Duration [s]
-    position: float         # Playback Position [s]
-    paused: bool            # Whether Playback Is Paused
-    volume: float           # Volume [0.0 - 1.0]
-    mode: str               # Playback Mode Name
-    notice: str = ""        # Notification Message (e.g. "Next" Or "Volume 55%")
+    title: str                      # Song Title
+    artist: str                     # Artist Name
+    length: float                   # Song Duration [s]
+    position: float                 # Playback Position [s]
+    paused: bool                    # Whether Playback Is Paused
+    volume: float                   # Volume [0.0 - 1.0]
+    mode: str                       # Playback Mode Name
+    notice: str = ""                # Notification Message (e.g. "Next" Or "Volume 55%")
+    select_playlist: bool = False   # True While The User Is Choosing A Playlist
+    playlist_choice: str = ""       # Playlist Mode Choice
 
 
 def format_time(seconds: float) -> str:
@@ -154,6 +159,11 @@ class NowPlayingScreen:
         track = ctrl.play_queue.current
         text, stamp = ctrl.notice
 
+        if ctrl.selecting:
+            notice = SELECT_NOTICE                              # No Timeout While Active
+        else:
+            notice = text if now - stamp < NOTICE_SECONDS else ""
+
         # Collect the current playback information into a ScreenState object.
         self.draw(ScreenState(
             title=track.title,
@@ -163,7 +173,8 @@ class NowPlayingScreen:
             paused=ctrl.player.paused,
             volume=ctrl.player.volume,
             mode=ctrl.play_queue.mode,
-            notice=text if now - stamp < NOTICE_SECONDS else "",        # Only Show Notice For A Limited Time
+            notice=notice,
+            select_playlist=ctrl.selecting,
         ))
 
     def draw(self, s: ScreenState) -> None:
@@ -278,15 +289,11 @@ class NowPlayingScreen:
         # ------------------------------------------------------------------
 
         if s.notice:
-            # Format Text
-            notice = self.font_artist.render(s.notice, True, ACCENT)
-
             # Define Location
-            y = int(h * 0.48) - notice.get_height() // 2
+            y = int(h * 0.48) - self.font_artist.get_height() // 2
 
-            # Draw Notification To Screen (Aligned Left Under )
+            # Draw Notification To Screen (Aligned Left)
             self._draw_text(self.font_artist, s.notice, ACCENT, margin, y, inner, elapsed)
-            self.window.blit(notice, (margin, y))
 
         # Update the display to show the completed frame.
         pygame.display.flip()
