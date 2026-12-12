@@ -122,7 +122,7 @@ class NowPlayingScreen:
     # Public Interface
     # ------------------------------------------------------------------
 
-    def update(self, ctrl) -> None:
+    def update(self, ctrl, force=False) -> None:
         """
         Update the screen using the latest controller and playback information.
 
@@ -144,7 +144,7 @@ class NowPlayingScreen:
                 ctrl.quit()
 
         # Limit The Redraw Rate So Hand Tracking Keeps Most Of The CPU
-        if now - self.last_draw < 1 / UI_FPS:
+        if not force and now - self.last_draw < 1 / UI_FPS:
             return
 
         # Record the time of this update.

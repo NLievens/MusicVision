@@ -45,8 +45,8 @@ class Controller:
 
     def quit(self):
         print("quitting...")                                                # TODO Remove When Finalised
-        self.running = False
         self.notify("Quitting...")
+        self.running = False
 
     def announce(self):                                                     # TODO Remove When Finalised
         t = self.play_queue.current
@@ -169,8 +169,15 @@ if __name__ == "__main__":
                         ctrl.next()
                     tracker.step()
                     screen.update(ctrl)
+
+                # Briefly Show Quit Notice Before Closing
+                if not ctrl.running:
+                    screen.update(ctrl, force=True)
+                    time.sleep(0.5)
+
         except KeyboardInterrupt:
             pass
+
         finally:
             player.stop()
             print("\nbye")
