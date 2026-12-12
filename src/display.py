@@ -37,7 +37,7 @@ ACCENT = (80, 200, 140)         # Highlight Color (Progress & Notifications)
 BAR_BG = (50, 50, 60)           # Progress Bar Background Color
 
 # Selection Mode Message
-SELECT_NOTICE = "Selection Mode Active"
+SELECT_NOTICE = "Selection Mode: Active"
 
 
 # ---------------------------------------------------------------------------

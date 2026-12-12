@@ -99,7 +99,7 @@ class Controller:
         self.selecting = not self.selecting
 
         if not self.selecting:
-            self.notify("Exiting Selection Mode...")
+            self.notify("Selection Mode: Exiting...")
 
 
     # Mode Change Commands
