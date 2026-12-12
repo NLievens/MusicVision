@@ -13,6 +13,7 @@ from pathlib import Path
 from library import update_library
 from player import load_library, PlayQueue, Player, VOLUME_STEP
 from tracking import HandTracker
+from display import NowPlayingScreen
 
 
 # Define paths
@@ -40,34 +41,44 @@ class Controller:
         self.player = player
         self.play_queue = play_queue
         self.running = True
+        self.notice = ("", 0.0)          # (text, time it was set)
 
     def quit(self):
-        print("quitting...")
+        print("quitting...")                                                # TODO Remove When Finalised
         self.running = False
+        self.notify("Quitting...")
 
-    def announce(self):
+    def announce(self):                                                     # TODO Remove When Finalised
         t = self.play_queue.current
         print(f"[{self.play_queue.mode}] Now playing: {t.label} ({fmt(t.length)})")
 
+    def notify(self, text):
+        self.notice = (text, time.time())
+
     def next(self):
         self.player.play(self.play_queue.next())
-        self.announce()
+        self.announce()                                                     # TODO Remove When Finalised
+        self.notify("Next")
 
     def prev(self):
         self.player.play(self.play_queue.prev())
-        self.announce()
+        self.announce()                                                     # TODO Remove When Finalised 
+        self.notify("Previous")
 
     def toggle_pause(self):
         self.player.toggle_pause()
-        print("paused" if self.player.paused else "resumed")
+        self.notify("Paused" if self.player.paused else "Playing")
+        print("paused" if self.player.paused else "resumed")                # TODO Remove When Finalised
 
     def volume_up(self):
         self.player.adjust_volume(VOLUME_STEP)
-        print(f"Volume: {self.player.volume:.0%}")
+        self.notify(f"Volume {self.player.volume:.0%}")
+        print(f"Volume: {self.player.volume:.0%}")                          # TODO Remove When Finalised
 
     def volume_down(self):
         self.player.adjust_volume(-VOLUME_STEP)
-        print(f"Volume: {self.player.volume:.0%}")
+        self.notify(f"Volume {self.player.volume:.0%}")
+        print(f"Volume: {self.player.volume:.0%}")                          # TODO Remove When Finalised
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +95,9 @@ def parse_args():
     # Define Argument To Run Code
     p.add_argument("--run", action="store_true", help="Run The Music Player With Motion Controls")
 
+    # Show The Player Screen Fullscreen (For The Raspberry Pi Display)
+    p.add_argument("--fullscreen", action="store_true", help="Show The Player Screen Fullscreen")
+
     # Parse Arguments
     args = p.parse_args()
 
@@ -92,11 +106,6 @@ def parse_args():
         p.print_help()
 
     return args
-
-
-
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -150,12 +159,16 @@ if __name__ == "__main__":
         print()
         ctrl.announce()
 
+        # Initialize The Now Playing Screen
+        screen = NowPlayingScreen()             # fullscreen=args.fullscreen
+
         try:
             with HandTracker(MODEL_PATH_HAND, ctrl) as tracker:
                 while tracker.alive and ctrl.running:
                     if player.is_finished():
                         ctrl.next()
                     tracker.step()
+                    screen.update(ctrl)
         except KeyboardInterrupt:
             pass
         finally:
