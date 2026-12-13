@@ -65,6 +65,7 @@ class ScreenState:
     notice: str = ""                # Notification Message (e.g. "Next" Or "Volume 55%")
     select_playlist: bool = False   # True While The User Is Choosing A Playlist
     playlist_choice: str = ""       # Playlist Mode Choice
+    loop: bool = False              # True While The Current Song Repeats
 
 
 def format_time(seconds: float) -> str:
@@ -122,6 +123,9 @@ class NowPlayingScreen:
         self._track_key = None
         self._track_start = 0.0
 
+        # Cache Of Pre-Rendered Loop Icons, Keyed By (Size, Colour)
+        self._loop_icons = {}
+
     
     # ------------------------------------------------------------------
     # Public Interface
@@ -175,6 +179,7 @@ class NowPlayingScreen:
             mode=ctrl.play_queue.mode,
             notice=notice,
             select_playlist=ctrl.selecting,
+            loop=ctrl.loop,
         ))
 
     def draw(self, s: ScreenState) -> None:
@@ -264,7 +269,7 @@ class NowPlayingScreen:
 
 
         # ------------------------------------------------------------------
-        # Bottom Row: Previous, Play/Pause And Next Buttons (Centred)
+        # Bottom Row: Previous, Play/Pause, Next, And Loop Buttons (Centred)
         # ------------------------------------------------------------------
 
         # Define Play And Skip Icon Size [px]
@@ -283,6 +288,10 @@ class NowPlayingScreen:
         self._draw_skip_icon(cx - spacing, icon_cy, skip, forward=False)
         self._draw_skip_icon(cx + spacing, icon_cy, skip, forward=True)
 
+        # Loop Indicator (Right Side Of The Button Row): Accent When Active, Artist Colour When Off
+        loop_size = skip
+        self._draw_loop_icon(int(cx + spacing + skip + 2.5 * loop_size), icon_cy, loop_size, s.loop)
+        # w - margin - int(loop_size * 1.25) // 2
 
         # ------------------------------------------------------------------
         # Notification (Centred Between The Artist And The Progress Bar)
@@ -467,3 +476,57 @@ class NowPlayingScreen:
                 (cx + half, cy + half),
                 (cx - half + bar, cy),
             ])
+
+    def _draw_loop_icon(self, cx: int, cy: int, size: int, active: bool) -> None:
+        """
+        Draw a repeat icon: a rounded rectangular loop with a left-pointing arrowhead.
+
+        The icon is drawn at 4x size and scaled down for smooth edges. It is
+        cached because it would otherwise be rebuilt on every frame.
+
+        Args:
+            cx, cy: Centre coordinates of the icon.
+            size: Icon height [px] (the width is 1.25x the height).
+            active: Accent colour when True, secondary text colour when False.
+        """
+
+        # Select Colour (Same Colour As The Artist Name When Inactive)
+        color = ACCENT if active else DIM
+        key = (size, color)
+
+        if key not in self._loop_icons:
+            # Draw At Higher Resolution, Then Scale Down To Smooth The Edges
+            ss = 4
+            h = size * ss
+            w = int(h * 1.25)
+
+            top = int(h * 0.157)                        # Top Edge Of The Loop (The Arrowhead Rises Above It)
+            t = int(h * 0.14)                           # Stroke Thickness
+
+            # Transparent Surface (Cut-Outs Keep The Icon Colour So Scaling Leaves No Dark Fringe)
+            surf = pygame.Surface((w, h), pygame.SRCALPHA)
+            surf.fill((*color, 0))
+            clear = (*color, 0)
+
+            # Rounded Rectangle Outline
+            body = pygame.Rect(0, top, w, h - top)
+            pygame.draw.rect(surf, color, body, border_radius=int(h * 0.20))
+            pygame.draw.rect(surf, clear, body.inflate(-2 * t, -2 * t), border_radius=int(h * 0.06))
+
+            # Break In The Top Edge, Between The Left Stub And The Arrowhead
+            tip_x, base_x, stub_x = int(w * 0.33), int(w * 0.57), int(w * 0.19)
+            pygame.draw.rect(surf, clear, (stub_x, top - 1, base_x - stub_x, t + 2))
+
+            # Arrowhead Pointing Left, Centred On The Top Edge (Reaches The Top Of The Icon)
+            mid_y = top + t // 2
+            pygame.draw.polygon(surf, color, [
+                (tip_x, mid_y),
+                (base_x, 0),
+                (base_x, 2 * mid_y),
+            ])
+
+            self._loop_icons[key] = pygame.transform.smoothscale(surf, (w // ss, h // ss))
+
+        # Draw The Cached Icon Centred On (cx, cy)
+        icon = self._loop_icons[key]
+        self.window.blit(icon, (cx - icon.get_width() // 2, cy - icon.get_height() // 2))

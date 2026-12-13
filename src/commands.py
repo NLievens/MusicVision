@@ -268,6 +268,11 @@ def cmd_change_mode(ctrl):
     ctrl.change_mode()
 
 
+# Loop Commands
+def cmd_toggle_loop(ctrl):
+    ctrl.toggle_loop()
+
+
 # Quit Music Player Command
 def cmd_peace(ctrl):
     ctrl.quit()
@@ -354,6 +359,13 @@ def is_flat_right(points):
         all(c > EXTENDED for c in curls)                                # all four fingers straight
         and angle_diff(fingers_angle(points), 0) < DIRECTION_TOLERANCE  # pointing right
     )
+
+
+# Loop Commands
+@gesture("PINKY", command=cmd_toggle_loop, hold=15)
+def is_pinky(points):
+    curls, _ = hand_metrics(points)
+    return curls[3] > 1.4 and all(c < CURLED for c in curls[:3])
 
 
 # Quit Music Player Command

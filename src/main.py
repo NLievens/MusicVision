@@ -8,7 +8,6 @@ import time
 import argparse
 from pathlib import Path
 
-
 # Internal Imports
 from library import update_library
 from player import load_library, PlayQueue, Player, VOLUME_STEP, PLAY_MODES
@@ -43,6 +42,7 @@ class Controller:
         self.running = True
         self.notice = ("", 0.0)          # (text, time it was set)
         self.selecting = False
+        self.loop = False
 
     def notify(self, text):
         self.notice = (text, time.time())
@@ -114,6 +114,20 @@ class Controller:
         # Keep Current Track Playing But Update Mode
         self.play_queue.set_mode(new_mode)
         self.notify(f"Changed Mode To: {new_mode.replace('_', ' ').upper()}")
+
+
+    # Loop Commands
+    def toggle_loop(self):
+        self.loop = not self.loop
+        self.notify("Loop On" if self.loop else "Loop Off")
+        print(f"Loop: {self.loop}")                                         # TODO Remove When Finalised
+
+    def track_finished(self):
+        """Called when a song ends on its own: replay it if looping, else move on."""
+        if self.loop:
+            self.player.play(self.play_queue.current)
+        else:
+            self.play_next()
 
     
     # Quit Music Player Command
@@ -209,7 +223,7 @@ if __name__ == "__main__":
             with HandTracker(MODEL_PATH_HAND, ctrl) as tracker:
                 while tracker.alive and ctrl.running:
                     if player.is_finished():
-                        ctrl.play_next()
+                        ctrl.track_finished()
                     tracker.step()
                     screen.update(ctrl)
 
