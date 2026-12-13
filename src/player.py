@@ -21,10 +21,12 @@ from dataclasses import dataclass
 class Track:
     """Store the metadata and file path of an individual music track."""
 
-    title: str          # Song Title
-    artist: str         # Artist Name
-    length: float       # Song Duration [s]
-    path: Path          # Filesystem Path To Audio File
+    title: str                      # Song Title
+    artist: str                     # Artist Name
+    length: float                   # Song Duration [s]
+    path: Path                      # Filesystem Path To Audio File
+    year: int | None = None         # Release Year (None If Unknown)
+    genre: str | None = None        # Genre (None If Unknown)
 
     @property
     def label(self) -> str:
@@ -59,12 +61,20 @@ def load_library(json_path: Path) -> list[Track]:
             print(f"[warn] skipping missing file: {path}  (re-run the scan?)")
             continue
 
+        # Convert The Year To An Int, Treating Anything Unusable As Unknown
+        try:
+            year = int(info.get("year"))
+        except (TypeError, ValueError):
+            year = None
+
         # Append File To Tracklist
         tracks.append(Track(
             title=info.get("title") or path.stem,
             artist=info.get("artist") or "Unknown",
             length=float(info.get("length_seconds", 0)),
             path=path,
+            year=year,
+            genre=info.get("genre")
         ))
     
     return tracks
@@ -83,6 +93,9 @@ PLAY_MODES = {
 
     # Use A Random Sort To Shuffle
     "shuffle": lambda tracks: random.sample(tracks, len(tracks)),
+
+    # Sort Oldest To Newest By Year, With Unknown Years Last
+    "chronological": lambda tracks: sorted(tracks, key=lambda t: (t.year is None, t.year or 0, t.title.lower(), t.artist.lower())),
 }
 
 
