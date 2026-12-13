@@ -1,10 +1,11 @@
 # Compiled Python Files
 __pycache__/
+*.pyc
 
 # Environments
 .env
 .envrc
-.venv
+.venv/
 env/
 venv/
 ENV/
@@ -14,5 +15,15 @@ venv.bak/
 # Music files
 library/
 
+# Editor And OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
 # Temporary Storage Files
-todo.txt
+todo.md
+
+# Folder For README
+docs/
+
