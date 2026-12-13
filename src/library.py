@@ -6,6 +6,7 @@ modified files are scanned and the library is updated accordingly.
 """
 
 # External Imports
+import re
 import json
 import shutil
 import subprocess
@@ -107,6 +108,51 @@ def convert_to_mp3(FOLDER: Path) -> None:
 # Define Music Reading And Storage Functions
 # ---------------------------------------------------------------------------
 
+def read_year(audio) -> int | None:
+    """Extract the release year from a file's metadata.
+
+    Checks the 'date' tag first, then 'originaldate' (which is the original
+    release year for re-releases and compilations).
+
+    Args:
+        audio: Mutagen file object opened with easy=True, or None.
+
+    Returns:
+        int | None: Four-digit year, or None if the file has no usable date.
+    """
+
+    if audio is None:
+        return None
+
+    for key in ("date", "originaldate"):
+        value = (audio.get(key) or [None])[0]
+        match = re.match(r"\d{4}", str(value or ""))
+
+        if match:
+            return int(match.group())
+
+    return None
+
+def read_genre(audio) -> str | None:
+    """Extract the genre from a file's metadata.
+
+    Files can hold several genres, so only the first one is kept.
+
+    Args:
+        audio: Mutagen file object opened with easy=True, or None.
+
+    Returns:
+        str | None: Genre name, or None if the file has no genre tag.
+    """
+
+    if audio is None:
+        return None
+
+    value = (audio.get("genre") or [None])[0]
+    value = str(value).strip() if value else ""
+
+    return value or None
+
 def read_track(path: Path) -> dict:
     """Extract track metadata from an audio file.
 
@@ -146,6 +192,8 @@ def read_track(path: Path) -> dict:
     return {
         "title": title or path.stem,
         "artist": artist or "Unknown",
+        "year": read_year(audio),
+        "genre": read_genre(audio),
         "length_seconds": round(length, 1),
         "length": f"{int(length // 60)}:{int(length % 60):02d}",
         "mtime": path.stat().st_mtime,
@@ -192,19 +240,33 @@ def update_library(FOLDER):
         key = str(path)
         mtime = path.stat().st_mtime
 
-        # Reuse existing metadata if the file has not changed
-        if key in library and library[key]["mtime"] == mtime:
-            updated_library[key] = library[key]
+        # Reuse existing metadata if the file has not changed and has the newer fields
+        entry = library.get(key)
+        if (
+            entry
+            and entry["mtime"] == mtime
+            and entry.get("year") is not None
+            and "genre" in entry
+        ):
+            updated_library[key] = entry
 
         # Otherwise, read the metadata again
         else:
             try:
-                updated_library[key] = read_track(path)
+                track = read_track(path)
+
+                # Keep Values You Filled In By Hand If The Tags Have None
+                old = library.get(key, {})
+                for field in ("year", "genre"):
+                    if track[field] is None:
+                        track[field] = old.get(field)
+
+                updated_library[key] = track
                 print(f"Read: {path.name}")
 
             except Exception as e:
                 print(f"Skipped {path.name}: {e}")
-
+    
     # Save the updated library
     LIBRARY_FILE.write_text(json.dumps(updated_library, indent=2, ensure_ascii=False), encoding="utf-8")
 

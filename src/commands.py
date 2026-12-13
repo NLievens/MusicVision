@@ -81,11 +81,11 @@ REPEAT_SECONDS = 0.2           # Minimum interval between repeated command execu
 # ---------------------------------------------------------------------------
 
 # Hand Measurements
-def dist(a, b):
+def dist(a, b, tolerance=1e-8):
     """Calculate the Euclidean distance between two 2D points."""
-    return math.hypot(a[0] - b[0], a[1] - b[1])
+    return math.hypot(a[0] - b[0], a[1] - b[1]) + tolerance
 
-def hand_metrics(points, tolerance = 1e-8):
+def hand_metrics(points):
     """
     Calculate normalised finger extension and thumb-index separation.
 
@@ -104,10 +104,10 @@ def hand_metrics(points, tolerance = 1e-8):
     hand_size = dist(points[WRIST], points[MIDDLE_MCP])
 
     # Measure how extended each finger is relative to the wrist
-    curls = [dist(points[t], points[WRIST]) / (hand_size + tolerance) for t in FINGER_TIPS]
+    curls = [dist(points[t], points[WRIST]) / hand_size for t in FINGER_TIPS]
 
     # Measure the separation between the thumb and index fingertip.
-    pinch_gap = dist(points[THUMB_TIP], points[INDEX_TIP]) / (hand_size + tolerance)
+    pinch_gap = dist(points[THUMB_TIP], points[INDEX_TIP]) / hand_size
 
     return curls, pinch_gap
 
