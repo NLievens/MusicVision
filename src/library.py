@@ -199,6 +199,31 @@ def read_track(path: Path) -> dict:
         "mtime": path.stat().st_mtime,
     }
 
+def relative_key(path: Path, folder: Path) -> str:
+    """Return a path relative to the library folder, using forward slashes.
+
+    Relative keys keep library.json valid when the library is copied to
+    another machine or the project folder moves. Forward slashes make the
+    keys identical on Windows, Linux and the Raspberry Pi.
+
+    Args:
+        path (Path): Path to an audio file (absolute, or already relative).
+        folder (Path): Root directory of the music collection.
+
+    Returns:
+        str: Path relative to the folder, or the path unchanged if it lies
+            outside the folder (for example an index built on another machine).
+    """
+
+    # Define Path
+    path = Path(path)
+
+    try:
+        return path.relative_to(folder).as_posix()
+    
+    except ValueError:
+        return path.as_posix()
+
 def update_library(FOLDER):
     """Scan a music folder and update its JSON library.
 
@@ -237,7 +262,7 @@ def update_library(FOLDER):
         if path.suffix.lower() not in EXTENSIONS:
             continue
 
-        key = str(path)
+        key = relative_key(path, FOLDER)
         mtime = path.stat().st_mtime
 
         # Reuse existing metadata if the file has not changed and has the newer fields
