@@ -298,3 +298,94 @@ def update_library(FOLDER):
     # Print Completion Statement
     print(f"\n{len(updated_library)} Tracks Stored In {LIBRARY_FILE} ({len(updated_library) - len(library)} Updates)\n")
 
+
+# ---------------------------------------------------------------------------
+# Define Library Display Functions
+# ---------------------------------------------------------------------------
+
+def show_library(FOLDER) -> None:
+    """Print every track stored in the JSON library as a table.
+
+    Shows the title, artist, year, genre, length and file path of each
+    track, sorted by artist and then title, followed by a summary with the
+    number of tracks and the total playing time. Tracks whose files no
+    longer exist are marked as missing.
+
+    Args:
+        FOLDER (Path): Root directory of the music collection.
+
+    Returns:
+        None: Prints the library to the terminal.
+    """
+
+    # Define File Path From Folder Name
+    LIBRARY_FILE = FOLDER / "library.json"
+
+    if not LIBRARY_FILE.exists():
+        print(f"{LIBRARY_FILE} not found. Run: python src/main.py --update")
+        return
+
+    library = json.loads(LIBRARY_FILE.read_text(encoding="utf-8"))
+
+    if not library:
+        print("The library is empty. Add music to the library folder and run: python src/main.py --update")
+        return
+
+    # Sort Tracks By Artist And Then Title
+    entries = sorted(
+        library.items(),
+        key=lambda item: (str(item[1].get("artist") or "").lower(), str(item[1].get("title") or "").lower()),
+    )
+
+    # Build One Row Of Text Per Track
+    headers = ("#", "Title", "Artist", "Year", "Genre", "Length", "File")
+    rows = []
+    total_seconds = 0.0
+    missing = 0
+
+    for number, (key, info) in enumerate(entries, 1):
+        total_seconds += info.get("length_seconds") or 0
+
+        gone = not (FOLDER / key).is_file()
+        missing += gone
+
+        rows.append((
+            str(number),
+            str(info.get("title") or "-"),
+            str(info.get("artist") or "-"),
+            str(info.get("year") or "-"),
+            str(info.get("genre") or "-"),
+            str(info.get("length") or "-"),
+            key + ("  (missing)" if gone else ""),
+        ))
+
+    # Size Each Column To Its Longest Value (Capped So Long Names Don't Wrap)
+    caps = (5, 40, 30, 4, 20, 8, 80)
+    widths = [
+        min(cap, max(len(headers[i]), *(len(row[i]) for row in rows)))
+        for i, cap in enumerate(caps)
+    ]
+
+    def cut(text: str, width: int) -> str:
+        return text if len(text) <= width else text[:width - 3] + "..."
+
+    def line(values) -> str:
+        cells = [cut(v, w).ljust(w) for v, w in zip(values, widths)]
+        cells[0] = cells[0].rjust(widths[0])
+        return "  ".join(cells).rstrip()
+
+    print()
+    print(line(headers))
+    print("  ".join("-" * w for w in widths))
+    for row in rows:
+        print(line(row))
+
+    # Print Summary
+    hours, rest = divmod(int(total_seconds), 3600)
+    total = f"{hours}h {rest // 60:02d}m" if hours else f"{rest // 60}m {rest % 60:02d}s"
+
+    print(f"\n{len(rows)} Tracks, {total} Total Playing Time")
+    if missing:
+        print(f"[warn] {missing} track(s) no longer exist on disk. Run --update to clean the library.")
+    print()
+

@@ -9,7 +9,7 @@ import argparse
 from pathlib import Path
 
 # Internal Imports
-from library import update_library
+from library import update_library, show_library
 from playlists import run_cli as run_playlist_cli, report_missing
 from player import load_library, PlayQueue, Player, VOLUME_STEP, PLAY_MODES
 from tracking import HandTracker
@@ -165,6 +165,9 @@ def parse_args():
     # Define Argument To Update Music Library
     main_group.add_argument("--update", action="store_true", help=f"Scan Your Music Folder And Update The Music Library")
 
+    # Define Argument To Show Everything In The Music Library
+    main_group.add_argument("--library", action="store_true", help="Show All Tracks And Their Info In The Music Library")
+
     # Define Argument For Help
     main_group.add_argument("-h", "--help", action="help", help="Show This Help Message And Exit")
 
@@ -220,7 +223,7 @@ def parse_args():
             p.error(f"{wanted[0]} needs --playlist NAME")
 
     # Show Help Message If Nothing To Do (Only other possibility is help either way)
-    if not (args.run or args.update or args.list_playlists or args.playlist is not None):
+    if not (args.run or args.update or args.library or args.list_playlists or args.playlist is not None):
         p.print_help()
 
     return args
@@ -255,7 +258,15 @@ if __name__ == "__main__":
             except pygame.error as e:
                 print(f"FAIL {t.path.suffix:5} {t.path.name}: {e}")
 
+    
+    # ---------------------------------------------------------------------------
+    # Show Music Library
+    # ---------------------------------------------------------------------------
 
+    if args.library:
+        show_library(LIBRARY_FOLDER)
+
+    
     # ---------------------------------------------------------------------------
     # Manage Playlists
     # ---------------------------------------------------------------------------
