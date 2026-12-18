@@ -10,6 +10,7 @@ from pathlib import Path
 
 # Internal Imports
 from library import update_library
+from playlists import run_cli as run_playlist_cli, report_missing
 from player import load_library, PlayQueue, Player, VOLUME_STEP, PLAY_MODES
 from tracking import HandTracker
 from display import NowPlayingScreen
@@ -139,27 +140,87 @@ class Controller:
 
 
 # ---------------------------------------------------------------------------
-# Define Config Function
+# Define CLI Commands
 # ---------------------------------------------------------------------------
 
 def parse_args():
+
     # Setup ArgumentParser
-    p = argparse.ArgumentParser(description="Music Player")
+    p = argparse.ArgumentParser(description="-=-=- MusicVision -=-=-", add_help=False)
 
+
+    # ---------------------------------------------------------------------------
+    # Define Main Command Group
+    # ---------------------------------------------------------------------------
+
+    # Initialise Group And Show Group Header
+    main_group = p.add_argument_group(
+        "main commands",
+        "Core MusicVision operations: launch the player or update your music library."
+    )
+    
     # Define Argument To Run Code
-    p.add_argument("--update", action="store_true", help=f"Update Library JSON Based On Current Music Files In {LIBRARY_FOLDER}")
+    main_group.add_argument("--run", action="store_true", help="Start The MusicVision Player With Motion Controls")
 
-    # Define Argument To Run Code
-    p.add_argument("--run", action="store_true", help="Run The Music Player With Motion Controls")
+    # Define Argument To Update Music Library
+    main_group.add_argument("--update", action="store_true", help=f"Scan Your Music Folder And Update The Music Library")
 
-    # Show The Player Screen Fullscreen (For The Raspberry Pi Display)
-    p.add_argument("--fullscreen", action="store_true", help="Show The Player Screen Fullscreen")
+    # Define Argument For Help
+    main_group.add_argument("-h", "--help", action="help", help="Show This Help Message And Exit")
+
+
+    # ---------------------------------------------------------------------------
+    # Define Playlist Command Group
+    # ---------------------------------------------------------------------------
+
+    # Initialise Group And Show Group Header
+    playlist_group = p.add_argument_group(
+        "playlist commands",
+        "Every option in this group except --list-playlists requires\n"
+        "--playlist NAME to say which playlist to use"
+    )
+
+    # Define Argument To List All Playlists
+    playlist_group.add_argument("--list-playlists", action="store_true", help="List All Playlists")
+
+    # Define Argument To Create And Show Playlist
+    playlist_group.add_argument("--playlist", metavar="NAME", help="Open A Playlist. Creates It Automatically When Used With --add")
+
+    # Define Arguments To Adds Songs To A Playlist
+    playlist_group.add_argument("--add", nargs="*", metavar="TERM", help="Add Tracks Matching A Title, Artist, Folder, Or File Path")
+    playlist_group.add_argument("--pick", action="store_true", help="Search The Music Library And Interactively Select Tracks To Add")
+
+    # Define Arguments To Remove Songs From A Playlist
+    playlist_group.add_argument("--remove", nargs="*", metavar="TERM", help="Remove Tracks Matching A Title Or Artist")
+    playlist_group.add_argument("--unpick", action="store_true", help="Show The Songs In The Playlist And Choose Which To Remove")
+    
+    # Define Argument To Delete Playlist
+    playlist_group.add_argument("--delete", action="store_true", help="Delete The Specified Playlist")
+
+    # Define Filters For --pick
+    playlist_group.add_argument("--artist", help="[Search Filter For --Pick] Only Consider Tracks Whose Artist Contains This Text")
+    playlist_group.add_argument("--genre", help="[Search Filter For --Pick] Only Consider Tracks Whose Genre Contains This Text")
+    playlist_group.add_argument("--year", help="[Search Filter For --Pick] Only Consider Tracks From This Year Or Range (1999, 1990-1999, 1990-, -1999)")
+
+
+    # ---------------------------------------------------------------------------
+    # Parse Arguments And Process Eventual Errors
+    # ---------------------------------------------------------------------------
 
     # Parse Arguments
     args = p.parse_args()
 
-    # Show Help Message If Not Run Or Update (Only other possibility is help either way)
-    if not (args.run or args.update):
+    # Playlist Options Only Make Sense Together With A Playlist Name
+    if not args.list_playlists and args.playlist is None:
+        wanted = [flag for flag, used in (
+            ("--add", args.add is not None), ("--pick", args.pick), ("--remove", args.remove),
+            ("--unpick", args.unpick), ("--delete", args.delete),
+        ) if used]
+        if wanted:
+            p.error(f"{wanted[0]} needs --playlist NAME")
+
+    # Show Help Message If Nothing To Do (Only other possibility is help either way)
+    if not (args.run or args.update or args.list_playlists or args.playlist is not None):
         p.print_help()
 
     return args
@@ -181,6 +242,7 @@ if __name__ == "__main__":
 
     if args.update:
         update_library(LIBRARY_FOLDER)
+        report_missing(LIBRARY_FOLDER)          # Warn About Playlist Tracks That Are Gone
 
         import pygame
         from pathlib import Path
@@ -192,6 +254,14 @@ if __name__ == "__main__":
                 pygame.mixer.music.load(str(t.path))
             except pygame.error as e:
                 print(f"FAIL {t.path.suffix:5} {t.path.name}: {e}")
+
+
+    # ---------------------------------------------------------------------------
+    # Manage Playlists
+    # ---------------------------------------------------------------------------
+
+    if args.list_playlists or args.playlist is not None:
+        run_playlist_cli(args, LIBRARY_FOLDER)
 
 
     # ---------------------------------------------------------------------------
@@ -217,7 +287,7 @@ if __name__ == "__main__":
         ctrl.announce()
 
         # Initialize The Now Playing Screen
-        screen = NowPlayingScreen()             # fullscreen=args.fullscreen
+        screen = NowPlayingScreen()             # fullscreen=args.fullscreen=True
 
         try:
             with HandTracker(MODEL_PATH_HAND, ctrl) as tracker:
