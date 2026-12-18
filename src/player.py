@@ -53,8 +53,8 @@ def load_library(json_path: Path) -> list[Track]:
 
     tracks = []
     for path_str, info in data.items():
-        # Retrieve Music Paths From JSON
-        path = Path(path_str)
+        # Keys Are Relative To The Library Folder
+        path = json_path.parent / path_str
 
         # Skip File And Warn If Missing
         if not path.is_file():
@@ -81,7 +81,7 @@ def load_library(json_path: Path) -> list[Track]:
 
 
 # ---------------------------------------------------------------------------
-# Define Music Playing Modes (Order The Tracks In A Specific Way)
+# Define Music Playing Modes (Order The Tracks In A Specific Way) (Sort Modes Alphabetically!)
 # ---------------------------------------------------------------------------
 
 PLAY_MODES = {
@@ -91,11 +91,11 @@ PLAY_MODES = {
     # Sort Alphabetically By Artist First, Then By Title
     "alph_artist": lambda tracks: sorted(tracks, key=lambda t: (t.artist.lower(), t.title.lower())),
 
-    # Use A Random Sort To Shuffle
-    "shuffle": lambda tracks: random.sample(tracks, len(tracks)),
-
     # Sort Oldest To Newest By Year, With Unknown Years Last
     "chronological": lambda tracks: sorted(tracks, key=lambda t: (t.year is None, t.year or 0, t.title.lower(), t.artist.lower())),
+
+    # Use A Random Sort To Shuffle
+    "shuffle": lambda tracks: random.sample(tracks, len(tracks)),
 }
 
 
