@@ -1,11 +1,18 @@
 """
-Hand tracking wrapped as a class so the music player's main loop can drive it.
+Webcam hand tracking for the music player, wrapped as a class so the main
+loop can drive it.
+
+HandTracker opens the camera, mirrors each frame and detects up to two hands
+with the MediaPipe Hand Landmarker. For every hand it draws the landmarks, a
+motion trail and the detected gesture name on the camera window, classifies
+the pose with commands.classify() and lets a per-hand GestureTrigger run the
+matching command on the controller. Live finger measurements can be shown to
+help tune the gesture thresholds. Press 'q' in the camera window to stop.
 
 Usage:
-    with HandTracker(MODEL_PATH_HAND) as tracker:
-        while tracker.alive:
-            for gesture in tracker.step():
-                ...  # react to fired gestures
+    with HandTracker(MODEL_PATH_HAND, ctrl) as tracker:
+        while tracker.alive and ctrl.running:
+            tracker.step()      # Process one camera frame
 """
 
 # External Imports

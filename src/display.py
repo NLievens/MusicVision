@@ -1,10 +1,19 @@
 """
 Render a now-playing screen showing the track, artist, progress and volume.
 
+The screen shows the playback mode and volume along the top, the title and
+artist (long names scroll as a marquee), a progress bar with the elapsed and
+total time, play/pause, previous, next and loop icons, and short notices for
+commands such as "Next" or "Volume 55%" (or "Selection Mode: Active" while
+selection mode is on).
+
 The screen is drawn at a fixed logical resolution. pygame.SCALED stretches
-that to the window (on a PC) or to the real display (on the Raspberry Pi), so
+that to the window (on a PC) or to the real display (on Raspberry Pi), so
 the same layout code runs on both. All sizes are relative to the screen
-dimensions, which lets one layout work at several resolutions.
+dimensions, which lets one layout work at several resolutions. ScreenState
+holds everything needed to draw one frame, which keeps the drawing code
+independent of the player and controller. To use a custom font, put a
+'font.ttf' in an 'assets' folder in the project root.
 """
 
 # External Imports

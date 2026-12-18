@@ -6,6 +6,13 @@ kept separate from 'library.json' because that file is rebuilt on every scan,
 while playlists are data the user made by hand. Tracks are stored as paths
 relative to the library folder (with forward slashes), so the file keeps
 working when the library is copied to another machine.
+
+run_cli() handles the playlist options of the command line: list and show
+playlists, add tracks by search term, by --artist/--genre/--year filter or
+interactively with --pick, remove tracks by search term or interactively with
+--unpick, and delete a playlist. playlist_tracks() turns a playlist into Track
+objects ready for the play queue, and report_missing() warns about playlist
+tracks that are no longer in the library.
 """
 
 # External Imports

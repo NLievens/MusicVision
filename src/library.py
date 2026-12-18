@@ -1,8 +1,18 @@
 """
 Scan a music folder, extract audio metadata, and store it in a JSON library.
 
+Recursively scans the folder for supported audio files (MP3, FLAC, OGG, WAV
+and Opus) and saves the title, artist, year, genre and duration of each track
+to 'library.json'. Tracks are stored under paths relative to the music folder,
+so the library keeps working when the folder is moved. Missing tags fall back
+to the file name (written as 'Title - Artist'), and a year or genre that was
+filled in by hand is kept when the file's tags have none.
+
 Existing metadata is reused when files have not changed, while new or
-modified files are scanned and the library is updated accordingly.
+modified files are scanned and the library is updated accordingly. Files that
+pygame cannot play (M4A) are first converted to MP3 with ffmpeg.
+
+show_library() prints the stored library as a table (used by --library).
 """
 
 # External Imports

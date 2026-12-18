@@ -1,5 +1,24 @@
 """
-TODO Fix Docstring
+Command-line entry point for MusicVision, a gesture-controlled music player.
+
+Reads the command-line arguments and carries out the requested operations in
+this order:
+  --run              Start the player with hand-gesture controls
+  --update           Scan the music folder and update library.json
+  --library          Show every track in the library with its metadata
+  --list-playlists   List all playlists
+  --playlist NAME    Show, create or edit a playlist (together with --add,
+                     --pick, --remove, --unpick, --delete and the --artist,
+                     --genre and --year filters)
+
+The Controller class links the parts together: gestures detected in
+commands.py call its methods (pause, volume, skip, playback mode, loop and
+quit), and the now-playing screen in display.py reads its state to draw each
+frame.
+
+Examples:
+    python src/main.py --update --run
+    python src/main.py --library
 """
 
 # External Imports
@@ -10,7 +29,7 @@ from pathlib import Path
 
 # Internal Imports
 from library import update_library, show_library
-from playlists import run_cli as run_playlist_cli, report_missing
+from playlist import run_cli as run_playlist_cli, report_missing
 from player import load_library, PlayQueue, Player, VOLUME_STEP, PLAY_MODES
 from tracking import HandTracker
 from display import NowPlayingScreen

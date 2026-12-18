@@ -1,8 +1,13 @@
 """
 Load a music library, manage track playback order, and control audio playback.
 
-Provides a Track data structure, a PlayQueue for organising tracks into
-playback modes, and a Player interface for controlling audio through pygame.
+Provides a Track data structure, load_library() to read the tracks stored in
+'library.json', a PlayQueue for organising tracks into playback modes, and a
+Player interface for controlling audio through pygame.
+
+The playback modes are defined in PLAY_MODES: shuffle, alphabetical by title,
+alphabetical by artist and chronological (oldest first, unknown years last).
+A new mode is added by adding an entry to that dictionary.
 """
 
 # External Imports

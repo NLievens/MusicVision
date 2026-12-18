@@ -8,6 +8,19 @@ system and triggered after a configurable hold duration and cooldown.
 
 Gesture detection is based on normalised fingertip distances and finger
 orientations, making it less sensitive to the apparent size of the hand.
+Directions are angles in the coordinates of the mirrored camera image:
+0° = right, 90° = up, 180° = left, 270° = down.
+
+Registered gestures (checked in registration order, the first match wins):
+    OK sign                        Pause / resume
+    Index finger up / down         Volume up / down (repeats while held)
+    Index finger left / right      Previous / next track
+    Peace sign left / right        Toggle playlist selection mode
+    Flat hand left / right         Cycle the playback mode
+    Pinky finger only              Toggle loop
+    Fist, thumb left / right       No command attached yet
+    Rock sign (index and pinky)    No command attached yet
+    Peace sign up                  Quit
 
 The thresholds below can be adjusted to improve recognition reliability
 for different hand sizes, camera positions, and gesture execution.
