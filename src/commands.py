@@ -23,7 +23,7 @@ def debug_text(points):
     curls, gap = hand_metrics(points)
     return [
         "curls: " + " ".join(f"{c:.2f}" for c in curls),
-        f"gap: {gap:.2f}  angle: {pointing_angle(points):.0f}",
+        f"gap: {gap:.2f}  angle: {pointing_angle(points):.0f}  thumb: {thumb_extension(points):.2f} / {thumb_angle(points):.0f}",
     ]
 
 
@@ -33,14 +33,15 @@ def debug_text(points):
 
 # MediaPipe Hand Landmark Indices
 WRIST = 0
+THUMB_MCP = 2                   # Thumb Base Joint
 THUMB_TIP = 4
-INDEX_MCP = 5                  # Index Finger Knuckle
+INDEX_MCP = 5                   # Index Finger Knuckle
 INDEX_TIP = 8
-MIDDLE_MCP = 9                 # Middle Finger Knuckle
+MIDDLE_MCP = 9                  # Middle Finger Knuckle
 MIDDLE_TIP = 12
-RING_MCP = 13                  # Ring Finger Knuckle
+RING_MCP = 13                   # Ring Finger Knuckle
 RING_TIP = 16
-PINKY_MCP = 17                 # Pinky Knuckle
+PINKY_MCP = 17                   # Pinky Knuckle
 PINKY_TIP = 20
 
 # Fingertips In Index, Middle, Ring, Pinky Order
@@ -66,6 +67,9 @@ PEACE_SPREAD_MIN = 0.25        # Minimum separation to distinguish a V from two 
 # C-Gesture Detection
 C_CURL_RANGE = (1.1, 1.6)      # Accepted finger extension range for the C-shaped gesture
 C_GAP_RANGE = (0.4, 1.2)       # Accepted thumb-index separation range for the C-shaped gesture
+
+# Thumb Gesture: Thumb Tip-to-Palm Centre Distance / Hand Size
+THUMB_OUT_MIN = 0.7            # Minimum ratio for the thumb to count as stuck out (a tucked thumb is far lower)
 
 # Direction Detection
 DIRECTION_TOLERANCE = 35       # Maximum angular deviation from the target direction [degrees]
@@ -110,6 +114,23 @@ def hand_metrics(points):
     pinch_gap = dist(points[THUMB_TIP], points[INDEX_TIP]) / hand_size
 
     return curls, pinch_gap
+
+def thumb_extension(points):
+    """
+    Calculate how far the thumb sticks out, normalised by hand size.
+
+    Measured as the distance from the thumb tip to the centre of the palm
+    (the average of the wrist and the four finger knuckles). A thumb folded
+    across the fist gives a small value and a thumb held out to the side
+    gives a large one, whichever side it points to.
+    """
+
+    hand_size = dist(points[WRIST], points[MIDDLE_MCP])
+
+    palm = [points[i] for i in (WRIST, *FINGER_MCPS)]
+    centre = (sum(p[0] for p in palm) / len(palm), sum(p[1] for p in palm) / len(palm))
+
+    return dist(points[THUMB_TIP], centre) / hand_size
 
 
 # Angle Measurements
@@ -172,6 +193,37 @@ def fingers_angle(points):
     # Determine The Direction From The Knuckles To The Fingertips
     return math.degrees(math.atan2(-(tip_y - base_y), tip_x - base_x)) % 360
 
+def thumb_angle(points):
+    """
+    Calculate the direction of the thumb in screen coordinates.
+
+    Uses the vector from the thumb base joint to the thumb tip. Uses the
+    same angle convention as pointing_angle(): 0° = right, 90° = up,
+    180° = left, 270° = down.
+    """
+
+    dx = points[THUMB_TIP][0] - points[THUMB_MCP][0]
+    dy = points[THUMB_TIP][1] - points[THUMB_MCP][1]
+
+    return math.degrees(math.atan2(-dy, dx)) % 360
+
+def horns_angle(points):
+    """
+    Calculate the direction of the index and pinky fingers together.
+
+    Uses the vector from the midpoint of the index and pinky knuckles to the
+    midpoint of their fingertips. Uses the same angle convention as
+    pointing_angle(): 0° = right, 90° = up, 180° = left, 270° = down.
+    """
+
+    base_x = (points[INDEX_MCP][0] + points[PINKY_MCP][0]) / 2
+    base_y = (points[INDEX_MCP][1] + points[PINKY_MCP][1]) / 2
+
+    tip_x = (points[INDEX_TIP][0] + points[PINKY_TIP][0]) / 2
+    tip_y = (points[INDEX_TIP][1] + points[PINKY_TIP][1]) / 2
+
+    return math.degrees(math.atan2(-(tip_y - base_y), tip_x - base_x)) % 360
+
 
 # Gesture Detection
 def is_pointing(points):
@@ -189,6 +241,22 @@ def is_pointing(points):
 def points_toward(points, target_angle):
     """Check whether the hand is pointing within tolerance of a target direction"""
     return (is_pointing(points) and angle_diff(pointing_angle(points), target_angle) < DIRECTION_TOLERANCE)
+
+def thumb_toward(points, target_angle):
+    """
+    Check whether a fist has its thumb stuck out toward a target direction.
+
+    All four fingers must be folded and the thumb must be extended, so a
+    plain fist (thumb tucked in) and a flat or pointing hand do not match.
+    """
+
+    curls, _ = hand_metrics(points)
+
+    return (
+        all(c < CURLED for c in curls)                                  # four fingers folded
+        and thumb_extension(points) > THUMB_OUT_MIN                     # thumb stuck out
+        and angle_diff(thumb_angle(points), target_angle) < DIRECTION_TOLERANCE
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -386,7 +454,26 @@ def is_peace(points):
 
 
 
+# Thumb Commands (No Command Attached Yet -> The Name Is Only Shown On The Camera Window)
+@gesture("THUMB LEFT", command=None, hold=15)
+def is_thumb_left(points):
+    return thumb_toward(points, 180)
 
+@gesture("THUMB RIGHT", command=None, hold=15)
+def is_thumb_right(points):
+    return thumb_toward(points, 0)
+
+# Rock Sign (No Command Attached Yet -> The Name Is Only Shown On The Camera Window)
+@gesture("ROCK", command=None, hold=15)
+def is_rock(points):
+    curls, _ = hand_metrics(points)
+
+    return (
+        curls[0] > EXTENDED and curls[3] > EXTENDED                     # index + pinky straight
+        and curls[1] < CURLED and curls[2] < CURLED                     # middle + ring folded
+        and thumb_extension(points) < THUMB_OUT_MIN                     # thumb tucked in (not an "I love you" sign)
+        and angle_diff(horns_angle(points), 90) < DIRECTION_TOLERANCE   # pointing up
+    )
 
 
 
