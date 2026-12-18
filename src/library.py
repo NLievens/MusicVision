@@ -334,7 +334,7 @@ def show_library(FOLDER) -> None:
     # Sort Tracks By Artist And Then Title
     entries = sorted(
         library.items(),
-        key=lambda item: (str(item[1].get("artist") or "").lower(), str(item[1].get("title") or "").lower()),
+        key=lambda item: (str(item[1].get("title") or "").lower(), str(item[1].get("artist") or "").lower()),
     )
 
     # Build One Row Of Text Per Track
