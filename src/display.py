@@ -48,6 +48,9 @@ BAR_BG = (50, 50, 60)           # Progress Bar Background Color
 # Selection Mode Message
 SELECT_NOTICE = "Selection Mode: Active"
 
+# Show Playlist
+SHOW_PLAYLIST = True            # Show The Active Playlist Below The Artist
+
 
 # ---------------------------------------------------------------------------
 # Screen State
@@ -72,9 +75,10 @@ class ScreenState:
     volume: float                   # Volume [0.0 - 1.0]
     mode: str                       # Playback Mode Name
     notice: str = ""                # Notification Message (e.g. "Next" Or "Volume 55%")
-    select_playlist: bool = False   # True While The User Is Choosing A Playlist
-    playlist_choice: str = ""       # Playlist Mode Choice
     loop: bool = False              # True While The Current Song Repeats
+    select_playlist: bool = False   # True While The User Is Choosing A Playlist
+    playlist: str = ""              # Playlist Name (If Applicable)
+    
 
 
 def format_time(seconds: float) -> str:
@@ -174,13 +178,13 @@ class NowPlayingScreen:
 
         if ctrl.selecting:
             # Show The Highlighted Source (Full Library Or A Playlist), No Timeout While Active
-            notice = f"< {ctrl.choices[ctrl.choice_index]} >"
+            notice = f"Selection: <{ctrl.choices[ctrl.choice_index]}>"
         else:
             notice = text if now - stamp < NOTICE_SECONDS else ""
 
             # A Playlist Switch Is Waiting For The Current Song To End
             if not notice and ctrl.play_queue._pending is not None:
-                notice = f"Up next: {ctrl.active_source}"
+                notice = f"Up next: <{ctrl.active_source}>"
 
         # Collect the current playback information into a ScreenState object.
         self.draw(ScreenState(
@@ -192,8 +196,9 @@ class NowPlayingScreen:
             volume=ctrl.player.volume,
             mode=ctrl.play_queue.mode,
             notice=notice,
-            select_playlist=ctrl.selecting,
             loop=ctrl.loop,
+            select_playlist=ctrl.selecting,
+            playlist=ctrl.active_source,
         ))
 
     def draw(self, s: ScreenState) -> None:
@@ -247,7 +252,7 @@ class NowPlayingScreen:
 
 
         # ------------------------------------------------------------------
-        # Track Title and Artist
+        # Track Title, Artist, And Playlist
         # ------------------------------------------------------------------
 
         # Define Title And Artist Locations
@@ -257,6 +262,13 @@ class NowPlayingScreen:
         # Draw The Title And The Artist Below It
         self._draw_text(self.font_title, s.title, FG, margin, title_y, inner, elapsed)
         self._draw_text(self.font_artist, s.artist, DIM, margin, artist_y, inner, elapsed)
+        
+        # Draw The Active Playlist Below The Artist
+        text_bottom = artist_y + self.font_artist.get_height()
+        if SHOW_PLAYLIST and s.playlist:
+            playlist_y = text_bottom + int(h * 0.04)
+            self._draw_text(self.font_small, f"<{s.playlist}>", DIM, margin, playlist_y, inner, elapsed)
+            text_bottom = playlist_y + self.font_small.get_height()
 
 
         # ------------------------------------------------------------------
@@ -267,7 +279,7 @@ class NowPlayingScreen:
         fraction = s.position / s.length if s.length > 0 else 0.0
 
         # Draw the progress bar and its filled portion
-        bar = pygame.Rect(margin, int(h * 0.60), inner, max(6, int(h * 0.04)))
+        bar = pygame.Rect(margin, int(h * 0.64), inner, max(6, int(h * 0.04)))
         self._draw_bar(bar, fraction)
 
         # Define The Elapsed Time Location
@@ -295,7 +307,7 @@ class NowPlayingScreen:
 
         # Define Horizontal Centre Of The Screen And Vertical Centre Of The Button Row [px]
         cx = w // 2
-        icon_cy = bar.bottom + int(h * 0.2)    # int(h * 0.88)
+        icon_cy = bar.bottom + int(h * 0.175)
 
         # Draw Icons To Screen
         self._draw_state_icon(cx, icon_cy, play, s.paused)
@@ -313,7 +325,7 @@ class NowPlayingScreen:
 
         if s.notice:
             # Define Location
-            y = int(h * 0.48) - self.font_artist.get_height() // 2
+            y = (text_bottom + bar.y) // 2 - self.font_artist.get_height() // 2
 
             # Draw Notification To Screen (Aligned Left)
             self._draw_text(self.font_artist, s.notice, ACCENT, margin, y, inner, elapsed)

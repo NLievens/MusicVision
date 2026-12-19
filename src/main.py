@@ -45,7 +45,7 @@ MODEL_PATH_HAND = PROJECT_ROOT / "models" / "hand_landmarker.task"
 
 
 # Define Playlist Variables
-FULL_LIBRARY = "Full Library"
+FULL_LIBRARY = "Library"
 SWITCH_AFTER_SONG = True        # False -> jump to the chosen playlist immediately
 
 
@@ -88,19 +88,16 @@ class Controller:
     def toggle_pause(self):
         self.player.toggle_pause()
         self.notify("Paused" if self.player.paused else "Resumed")
-        print("paused" if self.player.paused else "resumed")                # TODO Remove When Finalised
 
 
     # Volume Commands
     def volume_up(self):
         self.player.adjust_volume(VOLUME_STEP)
         self.notify(f"Volume {self.player.volume:.0%}")
-        print(f"Volume: {self.player.volume:.0%}")                          # TODO Remove When Finalised
 
     def volume_down(self):
         self.player.adjust_volume(-VOLUME_STEP)
         self.notify(f"Volume {self.player.volume:.0%}")
-        print(f"Volume: {self.player.volume:.0%}")                          # TODO Remove When Finalised
 
 
     # Skip Commands
@@ -154,7 +151,7 @@ class Controller:
     def _apply_choice(self):
         choice = self.choices[self.choice_index]
         if choice == self.active_source:
-            self.notify(f"Staying On: {choice}")
+            self.notify(f"Staying on: <{choice}>")
             return
 
         if choice == FULL_LIBRARY:
@@ -162,7 +159,7 @@ class Controller:
         else:
             tracks = playlist_tracks(self.folder, choice, self.all_tracks)
             if not tracks:
-                self.notify(f"{choice} Is Empty")
+                self.notify(f"<{choice}> Is Empty")
                 return
 
         start_now = self.play_queue.set_library(tracks, immediate=not SWITCH_AFTER_SONG)
@@ -172,7 +169,7 @@ class Controller:
             self.player.play(self.play_queue.current)
             self.notify(f"Playing: {choice}")
         elif self.play_queue._pending is not None:
-            self.notify(f"{choice} Starts After This Song")
+            self.notify(f"<{choice}> Starts After Song")
         else:
             self.notify(f"Playing: {choice}")
 
@@ -190,7 +187,6 @@ class Controller:
     def toggle_loop(self):
         self.loop = not self.loop
         self.notify("Loop On" if self.loop else "Loop Off")
-        print(f"Loop: {self.loop}")                                         # TODO Remove When Finalised
 
     def track_finished(self):
         """Called when a song ends on its own: replay it if looping, else move on."""
@@ -202,7 +198,6 @@ class Controller:
     
     # Quit Music Player Command
     def quit(self):
-        print("quitting...")                                                # TODO Remove When Finalised
         self.selecting = False
         self.notify("Quitting...")
         self.running = False
