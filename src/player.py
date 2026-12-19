@@ -120,6 +120,7 @@ class PlayQueue:
         self.mode = mode                            # Store Playback Mode
         self.order = PLAY_MODES[mode](tracks)       # Generate Playback Order From Mode
         self.index = 0                              # Start Playing At Start Of Order
+        self._pending = None                        # Store Pending Track To Play Next
 
     @property
     def current(self) -> Track:
@@ -127,13 +128,15 @@ class PlayQueue:
         return self.order[self.index]
 
     def next(self) -> Track:
-        # Advance To Next Song
-        self.index += 1
+        if self._pending is not None:
+            self.library, self._pending = self._pending, None
+            self.order = PLAY_MODES[self.mode](self.library)
+            self.index = 0
+            return self.current
 
-        # Start New Round If List Completed
+        self.index += 1
         if self.index >= len(self.order):
             self._start_new_round()
-        
         return self.current
 
     def prev(self) -> Track:
@@ -192,6 +195,28 @@ class PlayQueue:
 
         # Reset Index For New Round
         self.index = 0
+
+    def set_library(self, tracks: list[Track], immediate: bool = False) -> bool:
+        playing = self.current
+
+        # Current Song Is In The New Pool -> Swap Seamlessly, Keep Playing It
+        if playing in tracks:
+            self.library = tracks
+            self._pending = None
+            self.set_mode(self.mode)
+            return False
+
+        # Skip Straight To The New Pool
+        if immediate:
+            self.library = tracks
+            self._pending = None
+            self.order = PLAY_MODES[self.mode](tracks)
+            self.index = 0
+            return True
+
+        # Otherwise Wait Until The Current Song Is Over
+        self._pending = tracks
+        return False
 
 
 # ---------------------------------------------------------------------------

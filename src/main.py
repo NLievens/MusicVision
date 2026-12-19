@@ -27,9 +27,11 @@ import time
 import argparse
 from pathlib import Path
 
+import pygame
+
 # Internal Imports
 from library import update_library, show_library
-from playlist import run_cli as run_playlist_cli, report_missing
+from playlist import run_cli as run_playlist_cli, report_missing, load_playlists, playlist_tracks, PlaylistError
 from player import load_library, PlayQueue, Player, VOLUME_STEP, PLAY_MODES
 from tracking import HandTracker
 from display import NowPlayingScreen
@@ -40,6 +42,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LIBRARY_FOLDER = PROJECT_ROOT / "library"
 LIBRARY_JSON = LIBRARY_FOLDER / "library.json"
 MODEL_PATH_HAND = PROJECT_ROOT / "models" / "hand_landmarker.task"
+
+
+# Define Playlist Variables
+FULL_LIBRARY = "Full Library"
+SWITCH_AFTER_SONG = True        # False -> jump to the chosen playlist immediately
 
 
 # ---------------------------------------------------------------------------
@@ -56,17 +63,21 @@ def announce():
 class Controller:
     """Everything a command may need. Commands in commands.py call these methods."""
 
-    def __init__(self, player, play_queue):
+    def __init__(self, player, play_queue, all_tracks=None, folder=None):
         self.player = player
         self.play_queue = play_queue
         self.running = True
         self.notice = ("", 0.0)          # (text, time it was set)
         self.selecting = False
         self.loop = False
+        self.all_tracks = all_tracks or play_queue.library
+        self.folder = folder
+        self.choices = [FULL_LIBRARY]
+        self.choice_index = 0
+        self.active_source = FULL_LIBRARY
 
     def notify(self, text):
         self.notice = (text, time.time())
-
     
     def announce(self):                                                     # TODO Remove When Finalised
         t = self.play_queue.current
@@ -99,7 +110,7 @@ class Controller:
     
     def next(self):
         if self.selecting:
-            print("Next Playlist")
+            self._step_choice(1)
         else:
             self.player.play(self.play_queue.next())
             self.announce()                                                 # TODO Remove When Finalised
@@ -107,21 +118,13 @@ class Controller:
 
     def prev(self):
         if self.selecting:
-            print("Previous Playlist")
+            self._step_choice(-1)
         else:
             self.player.play(self.play_queue.prev())
             self.announce()                                                 # TODO Remove When Finalised
             self.notify("Previous")
 
-
-    # Playlist Selection Commands
-    def toggle_select_playlist(self):
-        self.selecting = not self.selecting
-
-        if not self.selecting:
-            self.notify("Selection Mode: Exiting...")
-
-
+    
     # Mode Change Commands
     def change_mode(self, step=1):
         # Retrieve Modes
@@ -135,7 +138,54 @@ class Controller:
         self.play_queue.set_mode(new_mode)
         self.notify(f"Changed Mode To: {new_mode.replace('_', ' ').upper()}")
 
+    
+    # Playlist Selection Commands
+    def _refresh_choices(self):
+        try:
+            names = sorted(load_playlists(self.folder)["playlists"], key=str.lower)
+        except PlaylistError:
+            names = []
+        self.choices = [FULL_LIBRARY] + names
+        self.choice_index = self.choices.index(self.active_source) if self.active_source in self.choices else 0
 
+    def _step_choice(self, step):
+        self.choice_index = (self.choice_index + step) % len(self.choices)
+
+    def _apply_choice(self):
+        choice = self.choices[self.choice_index]
+        if choice == self.active_source:
+            self.notify(f"Staying On: {choice}")
+            return
+
+        if choice == FULL_LIBRARY:
+            tracks = self.all_tracks
+        else:
+            tracks = playlist_tracks(self.folder, choice, self.all_tracks)
+            if not tracks:
+                self.notify(f"{choice} Is Empty")
+                return
+
+        start_now = self.play_queue.set_library(tracks, immediate=not SWITCH_AFTER_SONG)
+        self.active_source = choice
+
+        if start_now:
+            self.player.play(self.play_queue.current)
+            self.notify(f"Playing: {choice}")
+        elif self.play_queue._pending is not None:
+            self.notify(f"{choice} Starts After This Song")
+        else:
+            self.notify(f"Playing: {choice}")
+
+    def toggle_select_playlist(self):
+        if not self.selecting:
+            self._refresh_choices()
+            self.selecting = True
+        else:
+            self.selecting = False
+            self._apply_choice()
+            #self.notify("Selection Mode: Exiting...")
+
+    
     # Loop Commands
     def toggle_loop(self):
         self.loop = not self.loop
@@ -266,10 +316,6 @@ if __name__ == "__main__":
         update_library(LIBRARY_FOLDER)
         report_missing(LIBRARY_FOLDER)          # Warn About Playlist Tracks That Are Gone
 
-        import pygame
-        from pathlib import Path
-        from player import load_library
-
         pygame.mixer.init()
         for t in load_library(LIBRARY_JSON):
             try:
@@ -310,7 +356,7 @@ if __name__ == "__main__":
         # Setup Playlist And Player
         play_queue = PlayQueue(tracks, PLAY_MODE)
         player = Player()
-        ctrl = Controller(player, play_queue)
+        ctrl = Controller(player, play_queue, all_tracks=tracks, folder=LIBRARY_FOLDER)
 
         player.play(play_queue.current)
         print()

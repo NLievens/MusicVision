@@ -173,9 +173,14 @@ class NowPlayingScreen:
         text, stamp = ctrl.notice
 
         if ctrl.selecting:
-            notice = SELECT_NOTICE                              # No Timeout While Active
+            # Show The Highlighted Source (Full Library Or A Playlist), No Timeout While Active
+            notice = f"< {ctrl.choices[ctrl.choice_index]} >"
         else:
             notice = text if now - stamp < NOTICE_SECONDS else ""
+
+            # A Playlist Switch Is Waiting For The Current Song To End
+            if not notice and ctrl.play_queue._pending is not None:
+                notice = f"Up next: {ctrl.active_source}"
 
         # Collect the current playback information into a ScreenState object.
         self.draw(ScreenState(
