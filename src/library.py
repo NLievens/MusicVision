@@ -12,6 +12,14 @@ Existing metadata is reused when files have not changed, while new or
 modified files are scanned and the library is updated accordingly. Files that
 pygame cannot play (M4A) are first converted to MP3 with ffmpeg.
 
+Each library.json entry is keyed by the relative file path and holds the
+title, artist, year, genre, length (seconds and M:SS) and the file's
+modification time, which is how unchanged files are recognised.
+
+ffmpeg is taken from the system if installed, otherwise from the binary
+bundled with imageio-ffmpeg. DELETE_ORIGINAL controls whether the original
+M4A is removed after a successful conversion.
+
 show_library() prints the stored library as a table (used by --library).
 """
 

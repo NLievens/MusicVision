@@ -9,6 +9,11 @@ the pose with commands.classify() and lets a per-hand GestureTrigger run the
 matching command on the controller. Live finger measurements can be shown to
 help tune the gesture thresholds. Press 'q' in the camera window to stop.
 
+Gestures are recognised per hand, so two hands can give commands independently.
+The camera window shows the landmarks, the gesture name and (optionally) debug
+measurements, and 'q' closes it. Closing the camera or failing to read a
+frame sets tracker.alive to False so the main loop can end.
+
 Usage:
     with HandTracker(MODEL_PATH_HAND, ctrl) as tracker:
         while tracker.alive and ctrl.running:

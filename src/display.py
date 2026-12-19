@@ -5,7 +5,10 @@ The screen shows the playback mode and volume along the top, the title and
 artist (long names scroll as a marquee), a progress bar with the elapsed and
 total time, play/pause, previous, next and loop icons, and short notices for
 commands such as "Next" or "Volume 55%" (or "Selection Mode: Active" while
-selection mode is on).
+selection mode is on). While selection mode is on, the notice shows the
+highlighted source ("Selection: <name>"), and the active playlist is shown
+below the artist. If a playlist switch is waiting for the current song to
+end, "Up next: <name>" is shown.
 
 The screen is drawn at a fixed logical resolution. pygame.SCALED stretches
 that to the window (on a PC) or to the real display (on Raspberry Pi), so

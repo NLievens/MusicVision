@@ -2,9 +2,10 @@
 Command-line entry point for MusicVision, a gesture-controlled music player.
 
 Reads the command-line arguments and carries out the requested operations in
-this order:
+this order, so several can be combined in one call:
   --run              Start the player with hand-gesture controls
-  --update           Scan the music folder and update library.json
+  --update           Convert M4A files, scan the music folder, update
+                     library.json and warn about playlist tracks that are gone
   --library          Show every track in the library with its metadata
   --list-playlists   List all playlists
   --playlist NAME    Show, create or edit a playlist (together with --add,
@@ -12,13 +13,19 @@ this order:
                      --genre and --year filters)
 
 The Controller class links the parts together: gestures detected in
-commands.py call its methods (pause, volume, skip, playback mode, loop and
-quit), and the now-playing screen in display.py reads its state to draw each
-frame.
+commands.py call its methods (pause, volume, skip, playback mode, loop,
+playlist selection and quit), and the now-playing screen in display.py reads
+its state to draw each frame. Selection mode lets the user pick the full
+library or one of the playlists made with --playlist; the switch happens
+after the current song ends unless SWITCH_AFTER_SONG is False.
+
+Paths: music and the generated JSON files live in 'library/' in the project
+root, and the hand-tracking model in 'models/hand_landmarker.task'.
 
 Examples:
     python src/main.py --update --run
     python src/main.py --library
+    python src/main.py --playlist "Road Trip" --add "Jeff Buckley"
 """
 
 # External Imports

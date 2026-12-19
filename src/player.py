@@ -5,6 +5,10 @@ Provides a Track data structure, load_library() to read the tracks stored in
 'library.json', a PlayQueue for organising tracks into playback modes, and a
 Player interface for controlling audio through pygame.
 
+PlayQueue can also switch to a different pool of tracks (the full library or a
+playlist): immediately, or after the current song has finished. Volume is a
+value between 0.0 and 1.0 that changes in steps of VOLUME_STEP.
+
 The playback modes are defined in PLAY_MODES: shuffle, alphabetical by title,
 alphabetical by artist and chronological (oldest first, unknown years last).
 A new mode is added by adding an entry to that dictionary.

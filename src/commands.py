@@ -20,6 +20,14 @@ Registered gestures (checked in registration order, the first match wins):
     Rock sign (index and pinky)    Toggle playlist selection mode
     Pinky finger only              Toggle loop
 
+While selection mode is active, the left/right gestures move through the
+available playlists instead of skipping tracks (see Controller in main.py).
+There is no quit gesture: the player is closed with 'q' in the camera window,
+by closing the player window or with Ctrl+C.
+
+To add a gesture, write a detector and register it with the @gesture
+decorator (see the registry section below).
+
 The thresholds below can be adjusted to improve recognition reliability
 for different hand sizes, camera positions, and gesture execution.
 """

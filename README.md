@@ -1,5 +1,7 @@
 # MusicVision
  
+**Version 1.0**
+ 
 Control your music with hand gestures. A Python music player that watches your webcam with [MediaPipe](https://developers.google.com/mediapipe) hand tracking, so you can pause, skip, change the volume and more without touching anything.
  
 <p align="center">
@@ -8,8 +10,9 @@ Control your music with hand gestures. A Python music player that watches your w
  
 ## Features
  
-- **Gesture control** for play/pause, next/previous, volume, playback mode, loop and quit
-- **Now-playing screen** (pygame) with title, artist, progress bar, volume, current mode and short on-screen notices for every command
+- **Gesture control** for play/pause, next/previous, volume, playback mode, loop and playlist selection
+- **Now-playing screen** (pygame) with title, artist, active playlist, progress bar, volume, current mode and short on-screen notices for every command
+- **Playlists** that you create and edit from the command line (by search term, by artist/genre/year filter, or interactively) and switch between with a gesture while the music plays
 - **Four playback modes:** shuffle, alphabetical by title, alphabetical by artist and chronological (oldest first, tracks without a year last)
 - **Repeat-one toggle** that works independently of the playback mode
 - **Music library scanner** that reads title, artist, year and genre from the file tags, falls back to the filename, and only re-reads files that changed
@@ -27,10 +30,13 @@ Hold a gesture for a moment before it triggers. This prevents accidental command
 | Index finger pointing **down** | Volume down | Repeats while held |
 | Index finger pointing **right** | Next track | |
 | Index finger pointing **left** | Previous track | |
-| Flat hand, fingers pointing **left or right** | Cycle playback mode | |
+| Fist with the thumb sticking out to the **right** | Next track | |
+| Fist with the thumb sticking out to the **left** | Previous track | |
+| Peace sign pointing **up** | Cycle playback mode | |
+| Rock sign pointing **up** (index and pinky, thumb tucked in) | Toggle playlist selection mode | See [Playlists](#playlists) |
 | Pinky finger only | Toggle loop (repeat the current track) | |
-| Peace sign pointing **left or right** | Toggle selection mode | Work in progress, see [Status](#status) |
-| Peace sign pointing **up** | Quit | |
+ 
+There is no quit gesture. Close the player with `q` in the camera window, by closing the player window, or with `Ctrl+C` in the terminal.
  
 The camera window also shows the detected gesture next to each hand, along with live finger measurements that are useful when tuning (see [Customising](#customising)).
  
@@ -82,9 +88,37 @@ This converts any `.m4a` files to MP3, reads the metadata of every track and sav
 python src/main.py --run
 ```
  
-Playback starts in shuffle mode. Stand in front of the camera and use the gestures above. To quit, make the peace sign pointing up, press `q` in the camera window, close the player window, or press `Ctrl+C` in the terminal.
+Playback starts in shuffle mode. Stand in front of the camera and use the gestures above. To quit, press `q` in the camera window, close the player window, or press `Ctrl+C` in the terminal.
  
 You can combine both steps: `python src/main.py --update --run`.
+ 
+## Playlists
+ 
+Playlists are stored in `library/playlists.json`, next to the library index. They are kept separate from `library.json` because that file is rebuilt on every scan, while playlists are made by you. Tracks are stored by their path inside the `library` folder, so the file keeps working if you move the library.
+ 
+**Create and fill a playlist** (a playlist is created automatically the first time you add to it):
+ 
+```bash
+python src/main.py --playlist "Road Trip" --add "Jeff Buckley" "jazz/"      # search terms, paths or folders
+python src/main.py --playlist "Road Trip" --add --artist Buckley --year 1990-1999
+python src/main.py --playlist "Road Trip" --pick                           # search and choose interactively
+```
+ 
+`--add` matches part of `Artist - Title` or part of the path inside the library. `--artist`, `--genre` and `--year` narrow the search (`--year` accepts `1999`, `1990-1999`, `1990-` or `-1999`).
+ 
+**Look at and edit playlists:**
+ 
+```bash
+python src/main.py --list-playlists
+python src/main.py --playlist "Road Trip"                                  # show its tracks
+python src/main.py --playlist "Road Trip" --remove "Buckley"               # remove by search term
+python src/main.py --playlist "Road Trip" --unpick                         # choose what to remove from a list
+python src/main.py --playlist "Road Trip" --delete                         # asks for confirmation
+```
+ 
+**Switch playlists while playing.** Make the rock sign to enter selection mode, use the left/right gestures to move through `Library` and your playlists, then make the rock sign again to confirm. By default the new playlist starts after the current song ends (set `SWITCH_AFTER_SONG = False` in `src/main.py` to switch immediately). The playback mode and loop apply to whichever playlist is active, and the active playlist is shown under the artist name.
+ 
+If you delete files, `--update` warns about playlist tracks that are no longer in the library.
  
 ## The music library
  
@@ -125,15 +159,17 @@ MusicVision/
 │   ├── tracking.py    # Webcam capture and MediaPipe hand tracking
 │   ├── commands.py    # Gesture detection and the gesture-to-command registry
 │   ├── player.py      # Track data, playback queue and modes, pygame audio player
+│   ├── playlist.py    # Playlist storage and the playlist command-line options
 │   ├── library.py     # Library scan, tag reading and M4A to MP3 conversion
 │   └── display.py     # The now-playing screen
 ├── models/
 │   └── hand_landmarker.task
+├── library/           # Your music, library.json and playlists.json (git-ignored)
 ├── requirements.txt
 └── LICENSE
 ```
  
-The `Controller` in `main.py` is the link between the parts: gestures in `commands.py` call its methods, and the screen in `display.py` reads its state.
+The `Controller` in `main.py` is the link between the parts: gestures in `commands.py` call its methods, and the screen in `display.py` reads its state. `main.py` also handles the playlist options through `playlist.py`.
  
 ## Troubleshooting
  
@@ -141,16 +177,15 @@ The `Controller` in `main.py` is the link between the parts: gestures in `comman
 - **The camera doesn't open or the window stays black:** the player uses the first camera (index 0). If you have more than one, pass a different `camera_index` to `HandTracker` in `src/main.py`.
 - **Gestures trigger too often, or never:** tune the thresholds as described under [Customising](#customising). Hand size, camera angle and lighting all matter.
 - **`FileNotFoundError` for `library.json`:** you haven't built the library index yet. Run `python src/main.py --update` first.
+- **`No playlist called '...'`:** playlist names are matched ignoring upper/lower case. Run `--list-playlists` to see what exists.
 - **"No playable tracks found":** the index exists but contains no tracks that still exist on disk. Check that your music is in the `library` folder and run `--update` again.
  
 ## Status
  
-This is a work in progress. Currently in development:
+This is **version 1.0**: everything in the feature list above works. Planned for later versions:
  
-- **Playlist selection mode:** the gestures toggle the mode and the screen shows a "Selection Mode: Active" notice, but playlists themselves aren't implemented yet.
-- **Running on a Raspberry Pi** with a small screen, using a USB webcam.
+- **Running on a Raspberry Pi** with a small screen, using a USB webcam. The screen is already drawn at a small fixed resolution that scales to the display.
  
 ## License
  
 Released under the [MIT License](LICENSE).
-    
