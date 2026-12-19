@@ -5,7 +5,7 @@
 Control your music with hand gestures. A Python music player that watches your webcam with [MediaPipe](https://developers.google.com/mediapipe) hand tracking, so you can pause, skip, change the volume and more without touching anything.
  
 <p align="center">
-  <img src="docs/screenshot.png" alt="The now-playing screen" width="480">
+  <img src="docs/display.png" alt="The now-playing screen" width="960">
 </p>
  
 ## Features
