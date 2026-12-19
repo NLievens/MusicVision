@@ -15,12 +15,10 @@ Registered gestures (checked in registration order, the first match wins):
     OK sign                        Pause / resume
     Index finger up / down         Volume up / down (repeats while held)
     Index finger left / right      Previous / next track
-    Peace sign left / right        Toggle playlist selection mode
-    Flat hand left / right         Cycle the playback mode
+    Fist, thumb left / right       Previous / next track
+    Peace sign up                  Cycle the playback mode
+    Rock sign (index and pinky)    Toggle playlist selection mode
     Pinky finger only              Toggle loop
-    Fist, thumb left / right       No command attached yet
-    Rock sign (index and pinky)    No command attached yet
-    Peace sign up                  Quit
 
 The thresholds below can be adjusted to improve recognition reliability
 for different hand sizes, camera positions, and gesture execution.
@@ -339,24 +337,19 @@ def cmd_right(ctrl):
     ctrl.next()
 
 
-# Playlist Selection Commands
-def cmd_select_playlist(ctrl):
-    ctrl.toggle_select_playlist()
-
-
 # Mode Change Commands
 def cmd_change_mode(ctrl):
     ctrl.change_mode()
 
 
+# Playlist Selection Commands
+def cmd_select_playlist(ctrl):
+    ctrl.toggle_select_playlist()
+
+
 # Loop Commands
 def cmd_toggle_loop(ctrl):
     ctrl.toggle_loop()
-
-
-# Quit Music Player Command
-def cmd_peace(ctrl):
-    ctrl.quit()
 
 
 # ---------------------------------------------------------------------------
@@ -393,64 +386,17 @@ def is_left(points):
 def is_right(points):
     return points_toward(points, 0)
 
+@gesture("THUMB LEFT", command=cmd_left, repeat=False, hold=10)
+def is_thumb_left(points):
+    return thumb_toward(points, 180)
 
-# Playlist Selection Commands
-@gesture("LT SDW PEACE", command=cmd_select_playlist, hold=15)
-def is_peace(points):
-    curls, _ = hand_metrics(points)
-    hand_size = dist(points[WRIST], points[MIDDLE_MCP])
-    spread = dist(points[INDEX_TIP], points[MIDDLE_TIP]) / hand_size
-
-    return (
-        curls[0] > EXTENDED and curls[1] > EXTENDED                     # index + middle straight
-        and curls[2] < CURLED and curls[3] < CURLED                     # ring + pinky folded
-        and spread > PEACE_SPREAD_MIN                                   # fingers apart, a real V
-        and angle_diff(v_angle(points), 180) < DIRECTION_TOLERANCE      # pointing left
-    )
-
-@gesture("RT SDW PEACE", command=cmd_select_playlist, hold=15)
-def is_peace(points):
-    curls, _ = hand_metrics(points)
-    hand_size = dist(points[WRIST], points[MIDDLE_MCP])
-    spread = dist(points[INDEX_TIP], points[MIDDLE_TIP]) / hand_size
-
-    return (
-        curls[0] > EXTENDED and curls[1] > EXTENDED                     # index + middle straight
-        and curls[2] < CURLED and curls[3] < CURLED                     # ring + pinky folded
-        and spread > PEACE_SPREAD_MIN                                   # fingers apart, a real V
-        and angle_diff(v_angle(points), 0) < DIRECTION_TOLERANCE        # pointing right
-    )
+@gesture("THUMB RIGHT", command=cmd_right, repeat=False, hold=10)
+def is_thumb_right(points):
+    return thumb_toward(points, 0)
 
 
 # Mode Change Commands
-@gesture("LT SDW FLAT", command=cmd_change_mode, hold=15)
-def is_flat_right(points):
-    curls, _ = hand_metrics(points)
-
-    return (
-        all(c > EXTENDED for c in curls)                                    # all four fingers straight
-        and angle_diff(fingers_angle(points), 180) < DIRECTION_TOLERANCE    # pointing left
-    )
-
-@gesture("RT SDW FLAT", command=cmd_change_mode, hold=15)
-def is_flat_right(points):
-    curls, _ = hand_metrics(points)
-
-    return (
-        all(c > EXTENDED for c in curls)                                # all four fingers straight
-        and angle_diff(fingers_angle(points), 0) < DIRECTION_TOLERANCE  # pointing right
-    )
-
-
-# Loop Commands
-@gesture("PINKY", command=cmd_toggle_loop, hold=15)
-def is_pinky(points):
-    curls, _ = hand_metrics(points)
-    return curls[3] > 1.4 and all(c < CURLED for c in curls[:3])
-
-
-# Quit Music Player Command
-@gesture("PEACE", command=cmd_peace, hold=20)
+@gesture("PEACE", command=cmd_change_mode, hold=15)
 def is_peace(points):
     curls, _ = hand_metrics(points)
     hand_size = dist(points[WRIST], points[MIDDLE_MCP])
@@ -464,20 +410,8 @@ def is_peace(points):
     )
 
 
-
-
-
-# Thumb Commands (No Command Attached Yet -> The Name Is Only Shown On The Camera Window)
-@gesture("THUMB LEFT", command=None, hold=15)
-def is_thumb_left(points):
-    return thumb_toward(points, 180)
-
-@gesture("THUMB RIGHT", command=None, hold=15)
-def is_thumb_right(points):
-    return thumb_toward(points, 0)
-
-# Rock Sign (No Command Attached Yet -> The Name Is Only Shown On The Camera Window)
-@gesture("ROCK", command=None, hold=15)
+# Playlist Selection Commands
+@gesture("ROCK", command=cmd_select_playlist, hold=15)
 def is_rock(points):
     curls, _ = hand_metrics(points)
 
@@ -489,9 +423,11 @@ def is_rock(points):
     )
 
 
-
-
-
+# Loop Commands
+@gesture("PINKY", command=cmd_toggle_loop, hold=15)
+def is_pinky(points):
+    curls, _ = hand_metrics(points)
+    return curls[3] > 1.4 and all(c < CURLED for c in curls[:3])
 
 
 # ---------------------------------------------------------------------------
