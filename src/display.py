@@ -85,9 +85,13 @@ class ScreenState:
 
 
 def format_time(seconds: float) -> str:
-    """Convert a duration in seconds into a minutes:seconds (M:SS) string."""
+    """Convert a duration in seconds into an hours:minutes:seconds (H:MM:SS) string."""
     seconds = max(0, int(seconds))
-    return f"{seconds // 60}:{seconds % 60:02d}"
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
 
 
 # ---------------------------------------------------------------------------
